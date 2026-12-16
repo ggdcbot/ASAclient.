@@ -1,63 +1,214 @@
-<!DOCTYPE html>
-<html lang="pl">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>tets</title>
-  <style>
-    body {
-      margin: 0;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background-color: #0d1117;
-      color: #ffffff;
-      font-family: Arial, sans-serif;
-    }
-    h1 {
-      margin-bottom: 20px;
-      font-size: 32px;
-    }
-    button {
-      padding: 15px 35px;
-      font-size: 18px;
-      font-weight: bold;
-      color: #ffffff;
-      background-color: #7c3aed;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: background-color 0.2s, transform 0.1s;
-    }
-    button:hover {
-      background-color: #6d28d9;
-    }
-    button:active {
-      transform: scale(0.96);
-    }
-    p {
-      margin-top: 15px;
-      color: #a1a1aa;
-      font-size: 16px;
-    }
-  </style>
-</head>
-<body>
-  <h1>tets</h1>
-  <button id="btn">Kliknij mnie</button>
-  <p id="status">Kliknięcia: 0</p>
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const {
+  Client,
+  GatewayIntentBits,
+  EmbedBuilder,
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  SlashCommandBuilder,
+  REST,
+  Routes,
+  PermissionFlagsBits
+} = require('discord.js');
 
-  <script>
-    let count = 0;
-    const btn = document.getElementById('btn');
-    const status = document.getElementById('status');
+// === KONFIGURACJA ===
+const TOKEN = process.env.DISCORD_TOKEN || 'TWÓJ_TOKEN_BOTA_DISCORD';
+const CLIENT_ID = process.env.CLIENT_ID || 'ID_TWOJEGO_BOTA';
+const PORT = process.env.PORT || 3000;
+const USERS_FILE = path.join(__dirname, 'users.json');
 
-    btn.addEventListener('click', () => {
-      count++;
-      status.textContent = 'Kliknięcia: ' + count;
+if (!fs.existsSync(USERS_FILE)) fs.writeFileSync(USERS_FILE, '[]');
+
+function getUsers() {
+  return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
+}
+function saveUsers(users) {
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
+}
+
+// === SERWER STRONY WWW (EXPRESS) ===
+const app = express();
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.post('/api/login', (req, res) => {
+  const { identity, password } = req.body;
+  const users = getUsers();
+  const user = users.find(
+    u =>
+      (u.username.toLowerCase() === identity.toLowerCase() ||
+        u.gmail.toLowerCase() === identity.toLowerCase()) &&
+      u.password === password
+  );
+
+  if (user) {
+    return res.json({ success: true, username: user.username });
+  }
+  return res.json({ success: false, message: 'Nieprawidłowy login/Gmail lub hasło.' });
+});
+
+app.post('/api/ai', (req, res) => {
+  const msg = (req.body.message || '').toLowerCase();
+  let reply = 'Możesz pobrać darmowe skrypty, pluginy i mody bezpośrednio ze strony. Masz pytanie o konkretny plik?';
+  if (msg.includes('konto') || msg.includes('hasło') || msg.includes('zaloguj')) {
+    reply = 'Kliknij "Zaloguj / Zarejestruj" u góry strony, skopiuj kod lub wejdź na nasz Discord i kliknij przycisk "Stwórz konto" u bota!';
+  } else if (msg.includes('dc') || msg.includes('discord')) {
+    reply = 'Nasz oficjalny Discord to: https://dc.gg/aurashop-s2 — tam założysz konto i odbierzesz rangi!';
+  }
+  res.json({ reply });
+});
+
+app.listen(PORT, () => console.log(`Strona AuraShop Code działa na porcie ${PORT}`));
+
+// === BOT DISCORD ===
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+});
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName('panel-konto')
+    .setDescription('Wysyła panel GUI do tworzenia konta na stronie AuraShop')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+  new SlashCommandBuilder()
+    .setName('kod')
+    .setDescription('Wpisz kod skopiowany ze strony AuraShop')
+    .addStringOption(opt => opt.setName('wartosc').setDescription('Kod ze strony').setRequired(true))
+].map(cmd => cmd.toJSON());
+
+client.once('ready', async () => {
+  console.log(`Zalogowano bota jako ${client.user.tag}`);
+  const rest = new REST({ version: '10' }).setToken(TOKEN);
+  await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
+});
+
+client.on('interactionCreate', async interaction => {
+  if (interaction.isChatInputCommand() && interaction.commandName === 'panel-konto') {
+    const embed = new EmbedBuilder()
+      .setColor(0x7c3aed)
+      .setTitle('⚡ AuraShop Code — Rejestracja Konta')
+      .setDescription(
+        'Kliknij przycisk poniżej, aby utworzyć konto na naszej stronie internetowej.\nPo wypełnieniu formularza bot wyśle Ci Twoje dane na **PW (DM)**.'
+      );
+
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('open_register_modal')
+        .setLabel('Stwórz konto')
+        .setStyle(ButtonStyle.Primary)
+        .setEmoji('🔐')
+    );
+
+    await interaction.reply({ embeds: [embed], components: [row] });
+  }
+
+  if (interaction.isChatInputCommand() && interaction.commandName === 'kod') {
+    const kod = interaction.options.getString('wartosc');
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId('open_register_modal')
+        .setLabel('Dokończ tworzenie konta')
+        .setStyle(ButtonStyle.Success)
+    );
+
+    await interaction.reply({
+      content: `✅ Kod **${kod}** został rozpoznany! Kliknij przycisk poniżej, aby podać nazwę, Gmail i hasło:`,
+      components: [row],
+      ephemeral: true
     });
-  </script>
-</body>
-</html>
+  }
+
+  if (interaction.isButton() && interaction.customId === 'open_register_modal') {
+    const modal = new ModalBuilder()
+      .setCustomId('register_account_modal')
+      .setTitle('Tworzenie konta AuraShop');
+
+    const nameInput = new TextInputBuilder()
+      .setCustomId('acc_name')
+      .setLabel('Nazwa konta (nick)')
+      .setStyle(TextInputStyle.Short)
+      .setPlaceholder('np. xkarin17620')
+      .setRequired(true);
+
+    const gmailInput = new TextInputBuilder()
+      .setCustomId('acc_gmail')
+      .setLabel('Twój adres Gmail')
+      .setStyle(TextInputStyle.Short)
+      .setPlaceholder('twojemail@gmail.com')
+      .setRequired(true);
+
+    const passInput = new TextInputBuilder()
+      .setCustomId('acc_pass')
+      .setLabel('Ustal swoje hasło')
+      .setStyle(TextInputStyle.Short)
+      .setPlaceholder('Wpisz bezpieczne hasło')
+      .setRequired(true);
+
+    modal.addComponents(
+      new ActionRowBuilder().addComponents(nameInput),
+      new ActionRowBuilder().addComponents(gmailInput),
+      new ActionRowBuilder().addComponents(passInput)
+    );
+
+    await interaction.showModal(modal);
+  }
+
+  if (interaction.isModalSubmit() && interaction.customId === 'register_account_modal') {
+    const username = interaction.fields.getTextInputValue('acc_name').trim();
+    const gmail = interaction.fields.getTextInputValue('acc_gmail').trim();
+    const password = interaction.fields.getTextInputValue('acc_pass').trim();
+
+    const users = getUsers();
+    const exists = users.find(
+      u => u.username.toLowerCase() === username.toLowerCase() || u.gmail.toLowerCase() === gmail.toLowerCase()
+    );
+
+    if (exists) {
+      return interaction.reply({ content: '❌ Konto o takiej nazwie lub adresie Gmail już istnieje!', ephemeral: true });
+    }
+
+    users.push({
+      discordId: interaction.user.id,
+      username,
+      gmail,
+      password,
+      createdAt: new Date().toISOString()
+    });
+    saveUsers(users);
+
+    const dmEmbed = new EmbedBuilder()
+      .setColor(0x7c3aed)
+      .setTitle('✅ Twoje konto AuraShop Code zostało utworzone!')
+      .addFields(
+        { name: '👤 Nazwa konta', value: `\`${username}\``, inline: true },
+        { name: '📧 Gmail', value: `\`${gmail}\``, inline: true },
+        { name: '🔑 Hasło', value: `||${password}||`, inline: false }
+      )
+      .setFooter({ text: 'Możesz teraz zalogować się tymi danymi na stronie AuraShop Code.' });
+
+    try {
+      await interaction.user.send({ embeds: [dmEmbed] });
+      await interaction.reply({ content: '✅ Konto utworzone! Wysłaliśmy Twoje dane logowania na **PW**.', ephemeral: true });
+    } catch {
+      await interaction.reply({
+        content: '⚠️ Konto utworzone, ale masz zablokowane wiadomości prywatne (PW) od osób z serwera! Odblokuj PW w ustawieniach prywatności Discorda.',
+        ephemeral: true
+      });
+    }
+  }
+});
+
+client.login(TOKEN);
+```[cite: 5]
+
+### Szybkie wrzucenie na GitHuba z konsoli:
+```bash
+git add index.js
+git commit -m "Dodaj index.js dla AuraShop Code"
+git push
