@@ -21,7 +21,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
 
-    /* NAVBAR */
     header {
       background: rgba(17, 21, 32, 0.9);
       backdrop-filter: blur(10px);
@@ -56,7 +55,6 @@
     .btn-discord:hover { background: #4752c4; transform: translateY(-1px); }
     .btn-admin { background: #dc2626; color: white; display: none; }
 
-    /* HERO */
     .hero {
       text-align: center;
       padding: 60px 20px 40px;
@@ -65,7 +63,6 @@
     .hero h1 { font-size: 42px; margin-bottom: 12px; }
     .hero p { color: var(--muted); max-width: 600px; margin: 0 auto 25px; font-size: 16px; }
 
-    /* TABS & SEARCH */
     .controls {
       max-width: 1100px;
       margin: 0 auto 30px;
@@ -95,7 +92,6 @@
       min-width: 250px;
     }
 
-    /* GRID Z PLIKAMI */
     .grid {
       max-width: 1100px;
       margin: 0 auto 60px;
@@ -136,7 +132,6 @@
     .card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 15px; }
     .version { font-size: 12px; color: var(--muted); }
 
-    /* MODALE */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -153,12 +148,14 @@
       border-radius: 14px;
       padding: 25px;
       width: 100%;
-      max-width: 450px;
+      max-width: 460px;
       position: relative;
+      max-height: 90vh;
+      overflow-y: auto;
     }
     .modal h2 { margin-bottom: 15px; }
     .close-btn { position: absolute; top: 18px; right: 20px; background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
-    .form-group { margin-bottom: 15px; }
+    .form-group { margin-bottom: 14px; }
     .form-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
     .form-group input, .form-group select, .form-group textarea {
       width: 100%;
@@ -180,8 +177,13 @@
       align-items: center;
       margin: 12px 0;
     }
+    .status-note {
+      font-size: 12px;
+      color: #34d399;
+      margin-top: 8px;
+      min-height: 18px;
+    }
 
-    /* AI CHAT WIDGET */
     .ai-widget-btn {
       position: fixed;
       bottom: 25px;
@@ -254,7 +256,6 @@
 
 <div class="grid" id="itemsGrid"></div>
 
-<!-- MODAL LOGOWANIA / REJESTRACJI -->
 <div class="modal-overlay" id="authModal">
   <div class="modal">
     <button class="close-btn" onclick="closeModal('authModal')">&times;</button>
@@ -281,12 +282,20 @@
   </div>
 </div>
 
-<!-- MODAL ADMINPOST (TYLKO DLA CIEBIE) -->
 <div class="modal-overlay" id="adminModal">
   <div class="modal">
     <button class="close-btn" onclick="closeModal('adminModal')">&times;</button>
-    <h2>AdminPost — Dodaj Zasób</h2>
+    <h2>AdminPost — Auto-Build GitHub</h2>
     <form onsubmit="addResource(event)">
+      <div class="form-group">
+        <label>Repozytorium GitHub (właściciel/nazwa)</label>
+        <input type="text" id="ghRepo" value="ggdcbot/ASClient" required>
+      </div>
+      <div class="form-group">
+        <label>GitHub Token (PAT z prawem Contents: Read & Write)</label>
+        <input type="password" id="ghToken" placeholder="ghp_..." oninput="saveGhToken()">
+      </div>
+      <hr style="border-color: var(--border); margin: 14px 0;">
       <div class="form-group">
         <label>Kategoria</label>
         <select id="resCategory">
@@ -306,18 +315,20 @@
       </div>
       <div class="form-group">
         <label>Opis</label>
-        <textarea id="resDesc" rows="3" placeholder="Krótki opis działania..." required></textarea>
+        <textarea id="resDesc" rows="2" placeholder="Krótki opis działania..." required></textarea>
       </div>
       <div class="form-group">
-        <label>Link do pobrania (np. z GitHub Releases / MediaFire)</label>
+        <label>Link do pobrania</label>
         <input type="text" id="resUrl" placeholder="https://..." required>
       </div>
-      <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Opublikuj na stronie</button>
+      <button type="submit" id="publishBtn" class="btn btn-primary" style="width: 100%; justify-content: center;">
+        Opublikuj i zbuduj na GitHubie
+      </button>
+      <div class="status-note" id="ghStatus"></div>
     </form>
   </div>
 </div>
 
-<!-- AI CHAT WIDGET -->
 <button class="ai-widget-btn" onclick="toggleChat()">🤖 AuraShop AI</button>
 <div class="ai-chat-box" id="aiChatBox">
   <div class="ai-header">
@@ -335,16 +346,26 @@
 
 <script>
   const ADMIN_NAMES = ['xkarin17620', 'karin17620', 'adam'];
-  let currentCategory = 'all';
-  let resources = JSON.parse(localStorage.getItem('aurashop_resources')) || [
+  const DEFAULT_RESOURCES = [
     { id: 1, category: 'plugin', title: 'GeneratoryAurashop', version: '1.21.4', desc: 'Autorski plugin na generatory bloków i rud z hologramami oraz GUI ulepszeń.', url: 'https://dc.gg/aurashop-s2' },
     { id: 2, category: 'skrypt', title: 'AuraLogin & Captcha', version: '1.20 - 1.21', desc: 'Bezpieczne logowanie i rejestracja z PIN-em oraz weryfikacją bez dodatkowych addonów.', url: 'https://dc.gg/aurashop-s2' },
     { id: 3, category: 'client', title: 'AuraClient Fabric', version: '1.21.4', desc: 'Paczka optymalizacyjna i wizualna pod BoxPvP i Anarchia FFA z własnym menu.', url: 'https://dc.gg/aurashop-s2' },
     { id: 4, category: 'mod', title: 'AuraVisuals Mod', version: '1.21.1', desc: 'Lekki mod kliencki dodający customowe efekty cząsteczkowe i HUD.', url: 'https://dc.gg/aurashop-s2' }
   ];
 
+  let currentCategory = 'all';
+  let resources = JSON.parse(localStorage.getItem('aurashop_resources')) || DEFAULT_RESOURCES;
+
+  document.getElementById('ghRepo').value = localStorage.getItem('aurashop_gh_repo') || 'ggdcbot/ASClient';
+  document.getElementById('ghToken').value = localStorage.getItem('aurashop_gh_token') || '';
+
   const sessionCode = '/kod ' + Math.random().toString(36).substring(2, 8).toUpperCase();
   document.getElementById('verifyCodeText').textContent = sessionCode;
+
+  function saveGhToken() {
+    localStorage.setItem('aurashop_gh_repo', document.getElementById('ghRepo').value.trim());
+    localStorage.setItem('aurashop_gh_token', document.getElementById('ghToken').value.trim());
+  }
 
   function copyCode() {
     navigator.clipboard.writeText(sessionCode);
@@ -405,23 +426,102 @@
     closeModal('authModal');
   }
 
-  function addResource(e) {
+  function buildUpdatedHtml(updatedResources) {
+    const serialized = JSON.stringify(updatedResources, null, 2);
+    const currentHtml = document.documentElement.outerHTML;
+    return '<!DOCTYPE html>\n' + currentHtml.replace(
+      /const DEFAULT_RESOURCES = \[[\s\S]*?\];/,
+      `const DEFAULT_RESOURCES = ${serialized};`
+    );
+  }
+
+  async function publishToGitHub(repoFull, token, newContent, commitMessage) {
+    const apiUrl = `https://api.github.com/repos/${repoFull}/contents/index.html`;
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    const getRes = await fetch(apiUrl, { headers });
+    if (!getRes.ok) {
+      throw new Error(`Nie udało się odczytać index.html z GitHuba (${getRes.status}). Sprawdź nazwę repo i uprawnienia tokenu.`);
+    }
+    const fileData = await getRes.json();
+
+    const utf8Bytes = new TextEncoder().encode(newContent);
+    let binary = '';
+    for (let i = 0; i < utf8Bytes.length; i++) {
+      binary += String.fromCharCode(utf8Bytes[i]);
+    }
+    const base64Content = btoa(binary);
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: commitMessage,
+        content: base64Content,
+        sha: fileData.sha
+      })
+    });
+
+    if (!putRes.ok) {
+      throw new Error(`Błąd zapisu na GitHubie (${putRes.status}).`);
+    }
+  }
+
+  async function addResource(e) {
     e.preventDefault();
+    saveGhToken();
+
+    const repoFull = document.getElementById('ghRepo').value.trim();
+    const token = document.getElementById('ghToken').value.trim();
+    const statusEl = document.getElementById('ghStatus');
+    const btnEl = document.getElementById('publishBtn');
+
     const newItem = {
       id: Date.now(),
       category: document.getElementById('resCategory').value,
-      title: document.getElementById('resTitle').value,
-      version: document.getElementById('resVersion').value,
-      desc: document.getElementById('resDesc').value,
-      url: document.getElementById('resUrl').value
+      title: document.getElementById('resTitle').value.trim(),
+      version: document.getElementById('resVersion').value.trim(),
+      desc: document.getElementById('resDesc').value.trim(),
+      url: document.getElementById('resUrl').value.trim()
     };
 
-    resources.unshift(newItem);
+    const nextResources = [newItem, ...resources];
+    resources = nextResources;
     localStorage.setItem('aurashop_resources', JSON.stringify(resources));
-
     renderItems();
-    closeModal('adminModal');
-    e.target.reset();
+
+    if (!token) {
+      statusEl.style.color = '#fbbf24';
+      statusEl.textContent = 'Zapisano lokalnie. Wpisz GitHub Token, aby od razu wysłać build na GitHuba.';
+      return;
+    }
+
+    btnEl.disabled = true;
+    statusEl.style.color = '#a855f7';
+    statusEl.textContent = 'Wysyłanie commita i uruchamianie buildu GitHub Pages...';
+
+    try {
+      const updatedHtml = buildUpdatedHtml(nextResources);
+      await publishToGitHub(repoFull, token, updatedHtml, `AdminPost: dodano ${newItem.title}`);
+      statusEl.style.color = '#34d399';
+      statusEl.textContent = 'Wysłano na GitHuba! GitHub Pages buduje nową wersję strony.';
+      setTimeout(() => {
+        closeModal('adminModal');
+        statusEl.textContent = '';
+        e.target.reset();
+        document.getElementById('ghRepo').value = repoFull;
+        document.getElementById('ghToken').value = token;
+      }, 1200);
+    } catch (err) {
+      statusEl.style.color = '#f87171';
+      statusEl.textContent = err.message;
+    } finally {
+      btnEl.disabled = false;
+    }
   }
 
   function toggleChat() {
