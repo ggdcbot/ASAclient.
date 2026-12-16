@@ -1,214 +1,460 @@
-const express = require('express');
-const fs = require('fs');
-const path = require('path');
-const {
-  Client,
-  GatewayIntentBits,
-  EmbedBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-  SlashCommandBuilder,
-  REST,
-  Routes,
-  PermissionFlagsBits
-} = require('discord.js');
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuraShop Code — Skrypty, Pluginy, Mody & Client</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --card: #111520;
+      --card-hover: #171c2b;
+      --primary: #7c3aed;
+      --primary-hover: #6d28d9;
+      --accent: #a855f7;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --discord: #5865F2;
+    }
 
-// === KONFIGURACJA ===
-const TOKEN = process.env.DISCORD_TOKEN || 'TWÓJ_TOKEN_BOTA_DISCORD';
-const CLIENT_ID = process.env.CLIENT_ID || 'ID_TWOJEGO_BOTA';
-const PORT = process.env.PORT || 3000;
-const USERS_FILE = path.join(__dirname, 'users.json');
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
 
-if (!fs.existsSync(USERS_FILE)) fs.writeFileSync(USERS_FILE, '[]');
+    /* NAVBAR */
+    header {
+      background: rgba(17, 21, 32, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 15px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { font-size: 24px; font-weight: 800; background: linear-gradient(90deg, #a855f7, #6366f1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .nav-actions { display: flex; gap: 12px; align-items: center; }
 
-function getUsers() {
-  return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-}
-function saveUsers(users) {
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
-}
+    .btn {
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn-discord { background: var(--discord); color: white; }
+    .btn-discord:hover { background: #4752c4; transform: translateY(-1px); }
+    .btn-admin { background: #dc2626; color: white; display: none; }
 
-// === SERWER STRONY WWW (EXPRESS) ===
-const app = express();
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+    /* HERO */
+    .hero {
+      text-align: center;
+      padding: 60px 20px 40px;
+      background: radial-gradient(circle at top, rgba(124, 58, 237, 0.2), transparent 60%);
+    }
+    .hero h1 { font-size: 42px; margin-bottom: 12px; }
+    .hero p { color: var(--muted); max-width: 600px; margin: 0 auto 25px; font-size: 16px; }
 
-app.post('/api/login', (req, res) => {
-  const { identity, password } = req.body;
-  const users = getUsers();
-  const user = users.find(
-    u =>
-      (u.username.toLowerCase() === identity.toLowerCase() ||
-        u.gmail.toLowerCase() === identity.toLowerCase()) &&
-      u.password === password
-  );
+    /* TABS & SEARCH */
+    .controls {
+      max-width: 1100px;
+      margin: 0 auto 30px;
+      padding: 0 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 15px;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .search-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 10px 15px;
+      border-radius: 8px;
+      color: white;
+      min-width: 250px;
+    }
 
-  if (user) {
-    return res.json({ success: true, username: user.username });
+    /* GRID Z PLIKAMI */
+    .grid {
+      max-width: 1100px;
+      margin: 0 auto 60px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+      width: 100%;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: 0.2s;
+    }
+    .card:hover { border-color: var(--primary); background: var(--card-hover); }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      width: fit-content;
+    }
+    .badge-skrypt { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .badge-plugin { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+    .badge-mod { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .badge-client { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+
+    .card h3 { font-size: 20px; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 14px; margin-bottom: 20px; line-height: 1.5; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 15px; }
+    .version { font-size: 12px; color: var(--muted); }
+
+    /* MODALE */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 200;
+      padding: 20px;
+    }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 25px;
+      width: 100%;
+      max-width: 450px;
+      position: relative;
+    }
+    .modal h2 { margin-bottom: 15px; }
+    .close-btn { position: absolute; top: 18px; right: 20px; background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: white;
+    }
+    .code-box {
+      background: #05070a;
+      border: 1px dashed var(--primary);
+      padding: 12px;
+      border-radius: 8px;
+      font-family: monospace;
+      color: #c084fc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 12px 0;
+    }
+
+    /* AI CHAT WIDGET */
+    .ai-widget-btn {
+      position: fixed;
+      bottom: 25px;
+      right: 25px;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      color: white;
+      border: none;
+      border-radius: 50px;
+      padding: 14px 22px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(124, 58, 237, 0.4);
+      z-index: 150;
+    }
+    .ai-chat-box {
+      position: fixed;
+      bottom: 85px;
+      right: 25px;
+      width: 350px;
+      max-width: calc(100vw - 50px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+      z-index: 150;
+    }
+    .ai-header { background: var(--primary); padding: 12px 16px; font-weight: 700; display: flex; justify-content: space-between; }
+    .ai-messages { height: 280px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+    .msg { padding: 10px 12px; border-radius: 10px; max-width: 85%; line-height: 1.4; }
+    .msg-bot { background: var(--bg); border: 1px solid var(--border); align-self: flex-start; }
+    .msg-user { background: var(--primary); align-self: flex-end; }
+    .ai-input-row { display: flex; border-top: 1px solid var(--border); }
+    .ai-input-row input { flex: 1; background: var(--bg); border: none; padding: 12px; color: white; outline: none; }
+    .ai-input-row button { background: var(--primary); border: none; color: white; padding: 0 16px; cursor: pointer; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡ AuraShop Code</div>
+  <div class="nav-actions">
+    <a href="https://dc.gg/aurashop-s2" target="_blank" class="btn btn-discord">Dołącz na Discord</a>
+    <button id="adminBtn" class="btn btn-admin" onclick="openModal('adminModal')">+ AdminPost</button>
+    <button id="authBtn" class="btn btn-primary" onclick="openModal('authModal')">Zaloguj / Zarejestruj</button>
+    <span id="userDisplay" style="display:none; font-weight:600; color:#c084fc;"></span>
+  </div>
+</header>
+
+<section class="hero">
+  <h1>Autorskie Skrypty, Pluginy i Mody</h1>
+  <p>Pobieraj darmowe oraz autorskie paczki, pluginy PaperMC, skrypty Skript oraz AuraClient prosto od ekipy AuraShop.</p>
+  <a href="https://dc.gg/aurashop-s2" target="_blank" class="btn btn-discord" style="font-size: 16px; padding: 12px 26px;">
+    💬 Dołącz na nasz serwer Discord
+  </a>
+</section>
+
+<div class="controls">
+  <div class="tabs">
+    <button class="tab active" onclick="filterItems('all', this)">Wszystkie</button>
+    <button class="tab" onclick="filterItems('skrypt', this)">Skrypty (.sk)</button>
+    <button class="tab" onclick="filterItems('plugin', this)">Pluginy (.jar)</button>
+    <button class="tab" onclick="filterItems('mod', this)">Mody</button>
+    <button class="tab" onclick="filterItems('client', this)">Client</button>
+  </div>
+  <input type="text" class="search-input" id="searchInput" placeholder="Szukaj skryptu, pluginu..." oninput="renderItems()">
+</div>
+
+<div class="grid" id="itemsGrid"></div>
+
+<!-- MODAL LOGOWANIA / REJESTRACJI -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal('authModal')">&times;</button>
+    <h2>Konto AuraShop</h2>
+    <p style="color: var(--muted); font-size: 13px; margin-bottom: 15px;">
+      Skopiuj poniższy kod i wpisz go na naszym serwerze Discord u bota, aby utworzyć konto (nazwa, Gmail i hasło na PW).
+    </p>
+    <div class="code-box">
+      <span id="verifyCodeText">/kod AURA-1234</span>
+      <button class="btn btn-primary" style="padding: 5px 10px; font-size: 12px;" onclick="copyCode()">Kopiuj</button>
+    </div>
+    <hr style="border-color: var(--border); margin: 18px 0;">
+    <form onsubmit="loginUser(event)">
+      <div class="form-group">
+        <label>Nazwa konta lub Gmail</label>
+        <input type="text" id="loginIdentity" placeholder="np. xkarin17620 lub twoj@gmail.com" required>
+      </div>
+      <div class="form-group">
+        <label>Hasło</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Zaloguj się</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL ADMINPOST (TYLKO DLA CIEBIE) -->
+<div class="modal-overlay" id="adminModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal('adminModal')">&times;</button>
+    <h2>AdminPost — Dodaj Zasób</h2>
+    <form onsubmit="addResource(event)">
+      <div class="form-group">
+        <label>Kategoria</label>
+        <select id="resCategory">
+          <option value="skrypt">Skrypt (.sk)</option>
+          <option value="plugin">Plugin (.jar)</option>
+          <option value="mod">Mod (Fabric/Forge)</option>
+          <option value="client">Client (AuraClient)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Nazwa</label>
+        <input type="text" id="resTitle" placeholder="np. GeneratoryAurashop 1.21" required>
+      </div>
+      <div class="form-group">
+        <label>Wersja MC</label>
+        <input type="text" id="resVersion" placeholder="np. 1.21.1 - 1.21.4" required>
+      </div>
+      <div class="form-group">
+        <label>Opis</label>
+        <textarea id="resDesc" rows="3" placeholder="Krótki opis działania..." required></textarea>
+      </div>
+      <div class="form-group">
+        <label>Link do pobrania (np. z GitHub Releases / MediaFire)</label>
+        <input type="text" id="resUrl" placeholder="https://..." required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Opublikuj na stronie</button>
+    </form>
+  </div>
+</div>
+
+<!-- AI CHAT WIDGET -->
+<button class="ai-widget-btn" onclick="toggleChat()">🤖 AuraShop AI</button>
+<div class="ai-chat-box" id="aiChatBox">
+  <div class="ai-header">
+    <span>AuraShop AI Pomocnik</span>
+    <span style="cursor:pointer;" onclick="toggleChat()">&times;</span>
+  </div>
+  <div class="ai-messages" id="aiMessages">
+    <div class="msg msg-bot">Cześć! Jestem asystentem AuraShop. Zapytaj mnie o skrypty, pluginy, mody lub jak założyć konto!</div>
+  </div>
+  <div class="ai-input-row">
+    <input type="text" id="aiInput" placeholder="Zadaj pytanie..." onkeypress="if(event.key==='Enter') sendAiMsg()">
+    <button onclick="sendAiMsg()">Wyślij</button>
+  </div>
+</div>
+
+<script>
+  const ADMIN_NAMES = ['xkarin17620', 'karin17620', 'adam'];
+  let currentCategory = 'all';
+  let resources = JSON.parse(localStorage.getItem('aurashop_resources')) || [
+    { id: 1, category: 'plugin', title: 'GeneratoryAurashop', version: '1.21.4', desc: 'Autorski plugin na generatory bloków i rud z hologramami oraz GUI ulepszeń.', url: 'https://dc.gg/aurashop-s2' },
+    { id: 2, category: 'skrypt', title: 'AuraLogin & Captcha', version: '1.20 - 1.21', desc: 'Bezpieczne logowanie i rejestracja z PIN-em oraz weryfikacją bez dodatkowych addonów.', url: 'https://dc.gg/aurashop-s2' },
+    { id: 3, category: 'client', title: 'AuraClient Fabric', version: '1.21.4', desc: 'Paczka optymalizacyjna i wizualna pod BoxPvP i Anarchia FFA z własnym menu.', url: 'https://dc.gg/aurashop-s2' },
+    { id: 4, category: 'mod', title: 'AuraVisuals Mod', version: '1.21.1', desc: 'Lekki mod kliencki dodający customowe efekty cząsteczkowe i HUD.', url: 'https://dc.gg/aurashop-s2' }
+  ];
+
+  const sessionCode = '/kod ' + Math.random().toString(36).substring(2, 8).toUpperCase();
+  document.getElementById('verifyCodeText').textContent = sessionCode;
+
+  function copyCode() {
+    navigator.clipboard.writeText(sessionCode);
+    alert('Skopiowano kod: ' + sessionCode + '\nWklej go na naszym Discordzie!');
   }
-  return res.json({ success: false, message: 'Nieprawidłowy login/Gmail lub hasło.' });
-});
 
-app.post('/api/ai', (req, res) => {
-  const msg = (req.body.message || '').toLowerCase();
-  let reply = 'Możesz pobrać darmowe skrypty, pluginy i mody bezpośrednio ze strony. Masz pytanie o konkretny plik?';
-  if (msg.includes('konto') || msg.includes('hasło') || msg.includes('zaloguj')) {
-    reply = 'Kliknij "Zaloguj / Zarejestruj" u góry strony, skopiuj kod lub wejdź na nasz Discord i kliknij przycisk "Stwórz konto" u bota!';
-  } else if (msg.includes('dc') || msg.includes('discord')) {
-    reply = 'Nasz oficjalny Discord to: https://dc.gg/aurashop-s2 — tam założysz konto i odbierzesz rangi!';
-  }
-  res.json({ reply });
-});
+  function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+  function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
-app.listen(PORT, () => console.log(`Strona AuraShop Code działa na porcie ${PORT}`));
-
-// === BOT DISCORD ===
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
-});
-
-const commands = [
-  new SlashCommandBuilder()
-    .setName('panel-konto')
-    .setDescription('Wysyła panel GUI do tworzenia konta na stronie AuraShop')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
-  new SlashCommandBuilder()
-    .setName('kod')
-    .setDescription('Wpisz kod skopiowany ze strony AuraShop')
-    .addStringOption(opt => opt.setName('wartosc').setDescription('Kod ze strony').setRequired(true))
-].map(cmd => cmd.toJSON());
-
-client.once('ready', async () => {
-  console.log(`Zalogowano bota jako ${client.user.tag}`);
-  const rest = new REST({ version: '10' }).setToken(TOKEN);
-  await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
-});
-
-client.on('interactionCreate', async interaction => {
-  if (interaction.isChatInputCommand() && interaction.commandName === 'panel-konto') {
-    const embed = new EmbedBuilder()
-      .setColor(0x7c3aed)
-      .setTitle('⚡ AuraShop Code — Rejestracja Konta')
-      .setDescription(
-        'Kliknij przycisk poniżej, aby utworzyć konto na naszej stronie internetowej.\nPo wypełnieniu formularza bot wyśle Ci Twoje dane na **PW (DM)**.'
-      );
-
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId('open_register_modal')
-        .setLabel('Stwórz konto')
-        .setStyle(ButtonStyle.Primary)
-        .setEmoji('🔐')
-    );
-
-    await interaction.reply({ embeds: [embed], components: [row] });
+  function filterItems(cat, btn) {
+    currentCategory = cat;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    renderItems();
   }
 
-  if (interaction.isChatInputCommand() && interaction.commandName === 'kod') {
-    const kod = interaction.options.getString('wartosc');
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder()
-        .setCustomId('open_register_modal')
-        .setLabel('Dokończ tworzenie konta')
-        .setStyle(ButtonStyle.Success)
-    );
+  function renderItems() {
+    const grid = document.getElementById('itemsGrid');
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    grid.innerHTML = '';
 
-    await interaction.reply({
-      content: `✅ Kod **${kod}** został rozpoznany! Kliknij przycisk poniżej, aby podać nazwę, Gmail i hasło:`,
-      components: [row],
-      ephemeral: true
+    const filtered = resources.filter(item => {
+      const matchCat = currentCategory === 'all' || item.category === currentCategory;
+      const matchText = item.title.toLowerCase().includes(query) || item.desc.toLowerCase().includes(query);
+      return matchCat && matchText;
+    });
+
+    filtered.forEach(item => {
+      grid.innerHTML += `
+        <div class="card">
+          <div>
+            <span class="badge badge-${item.category}">${item.category}</span>
+            <h3>${item.title}</h3>
+            <p>${item.desc}</p>
+          </div>
+          <div class="card-footer">
+            <span class="version">MC: ${item.version}</span>
+            <a href="${item.url}" target="_blank" download class="btn btn-primary" style="padding: 7px 14px; font-size: 13px;">⬇ Pobierz</a>
+          </div>
+        </div>
+      `;
     });
   }
 
-  if (interaction.isButton() && interaction.customId === 'open_register_modal') {
-    const modal = new ModalBuilder()
-      .setCustomId('register_account_modal')
-      .setTitle('Tworzenie konta AuraShop');
+  function loginUser(e) {
+    e.preventDefault();
+    const identity = document.getElementById('loginIdentity').value.trim();
+    if (!identity) return;
 
-    const nameInput = new TextInputBuilder()
-      .setCustomId('acc_name')
-      .setLabel('Nazwa konta (nick)')
-      .setStyle(TextInputStyle.Short)
-      .setPlaceholder('np. xkarin17620')
-      .setRequired(true);
+    document.getElementById('authBtn').style.display = 'none';
+    const userSpan = document.getElementById('userDisplay');
+    userSpan.textContent = (ADMIN_NAMES.includes(identity.toLowerCase()) ? '👑 ' : '👤 ') + identity;
+    userSpan.style.display = 'inline';
 
-    const gmailInput = new TextInputBuilder()
-      .setCustomId('acc_gmail')
-      .setLabel('Twój adres Gmail')
-      .setStyle(TextInputStyle.Short)
-      .setPlaceholder('twojemail@gmail.com')
-      .setRequired(true);
-
-    const passInput = new TextInputBuilder()
-      .setCustomId('acc_pass')
-      .setLabel('Ustal swoje hasło')
-      .setStyle(TextInputStyle.Short)
-      .setPlaceholder('Wpisz bezpieczne hasło')
-      .setRequired(true);
-
-    modal.addComponents(
-      new ActionRowBuilder().addComponents(nameInput),
-      new ActionRowBuilder().addComponents(gmailInput),
-      new ActionRowBuilder().addComponents(passInput)
-    );
-
-    await interaction.showModal(modal);
+    if (ADMIN_NAMES.includes(identity.toLowerCase())) {
+      document.getElementById('adminBtn').style.display = 'inline-flex';
+    }
+    closeModal('authModal');
   }
 
-  if (interaction.isModalSubmit() && interaction.customId === 'register_account_modal') {
-    const username = interaction.fields.getTextInputValue('acc_name').trim();
-    const gmail = interaction.fields.getTextInputValue('acc_gmail').trim();
-    const password = interaction.fields.getTextInputValue('acc_pass').trim();
+  function addResource(e) {
+    e.preventDefault();
+    const newItem = {
+      id: Date.now(),
+      category: document.getElementById('resCategory').value,
+      title: document.getElementById('resTitle').value,
+      version: document.getElementById('resVersion').value,
+      desc: document.getElementById('resDesc').value,
+      url: document.getElementById('resUrl').value
+    };
 
-    const users = getUsers();
-    const exists = users.find(
-      u => u.username.toLowerCase() === username.toLowerCase() || u.gmail.toLowerCase() === gmail.toLowerCase()
-    );
+    resources.unshift(newItem);
+    localStorage.setItem('aurashop_resources', JSON.stringify(resources));
 
-    if (exists) {
-      return interaction.reply({ content: '❌ Konto o takiej nazwie lub adresie Gmail już istnieje!', ephemeral: true });
-    }
-
-    users.push({
-      discordId: interaction.user.id,
-      username,
-      gmail,
-      password,
-      createdAt: new Date().toISOString()
-    });
-    saveUsers(users);
-
-    const dmEmbed = new EmbedBuilder()
-      .setColor(0x7c3aed)
-      .setTitle('✅ Twoje konto AuraShop Code zostało utworzone!')
-      .addFields(
-        { name: '👤 Nazwa konta', value: `\`${username}\``, inline: true },
-        { name: '📧 Gmail', value: `\`${gmail}\``, inline: true },
-        { name: '🔑 Hasło', value: `||${password}||`, inline: false }
-      )
-      .setFooter({ text: 'Możesz teraz zalogować się tymi danymi na stronie AuraShop Code.' });
-
-    try {
-      await interaction.user.send({ embeds: [dmEmbed] });
-      await interaction.reply({ content: '✅ Konto utworzone! Wysłaliśmy Twoje dane logowania na **PW**.', ephemeral: true });
-    } catch {
-      await interaction.reply({
-        content: '⚠️ Konto utworzone, ale masz zablokowane wiadomości prywatne (PW) od osób z serwera! Odblokuj PW w ustawieniach prywatności Discorda.',
-        ephemeral: true
-      });
-    }
+    renderItems();
+    closeModal('adminModal');
+    e.target.reset();
   }
-});
 
-client.login(TOKEN);
-```[cite: 5]
+  function toggleChat() {
+    const box = document.getElementById('aiChatBox');
+    box.style.display = box.style.display === 'flex' ? 'none' : 'flex';
+  }
 
-### Szybkie wrzucenie na GitHuba z konsoli:
-```bash
-git add index.js
-git commit -m "Dodaj index.js dla AuraShop Code"
-git push
+  function sendAiMsg() {
+    const input = document.getElementById('aiInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const msgs = document.getElementById('aiMessages');
+    msgs.innerHTML += `<div class="msg msg-user">${text}</div>`;
+    input.value = '';
+
+    const q = text.toLowerCase();
+    let reply = 'Kliknij przycisk "Pobierz" na wybranej karcie, aby pobrać plik. Masz pytanie o konkretny skrypt, plugin lub mod?';
+    if (q.includes('konto') || q.includes('rejestracja') || q.includes('zaloguj')) {
+      reply = 'Kliknij "Zaloguj / Zarejestruj" u góry strony, skopiuj kod i wejdź na nasz Discord (dc.gg/aurashop-s2), aby stworzyć konto.';
+    } else if (q.includes('dc') || q.includes('discord')) {
+      reply = 'Nasz oficjalny Discord to: https://dc.gg/aurashop-s2';
+    } else if (q.includes('plugin') || q.includes('skrypt') || q.includes('mod') || q.includes('client')) {
+      reply = 'Użyj zakładek u góry listy (Skrypty, Pluginy, Mody, Client) albo wpisz nazwę w wyszukiwarkę, żeby szybko znaleźć paczkę!';
+    }
+
+    setTimeout(() => {
+      msgs.innerHTML += `<div class="msg msg-bot">${reply}</div>`;
+      msgs.scrollTop = msgs.scrollHeight;
+    }, 250);
+  }
+
+  renderItems();
+</script>
+</body>
+</html>
